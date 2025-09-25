@@ -1,7 +1,7 @@
 '''
 This function extracts a tif file of specified resolution from the ndpi file
 '''
-
+'''
 import os
 from glob import glob
 from multiprocessing import Pool
@@ -134,4 +134,60 @@ if __name__ == "__main__":
     cpuNo = 3
 
     WSILoad(dataTrain, size, cpuNo)
+'''
+
+
+  """
+Simplified pipeline: tif files already exist in primary/.../histology
+"""
+
+import os
+from glob import glob
+from multiprocessing import Pool
+from itertools import repeat
+
+if __name__ != "HelperFunctions.PR_WSILoad":
+    from Utilities import dirMaker  
+else:
+    from HelperFunctions.Utilities import dirMaker
+
+# magnification levels of the tif files available
+tifLevels = [5]  
+
+def WSILoad(dataRoot, cpuNo=False):
+    """
+    List all existing tif files under primary/.../histology
+    """
+
+    primaryPath = os.path.join(dataRoot, "primary", "boyd-collection", "histology")
+
+   
+    tifs = sorted(glob(os.path.join(primaryPath, "**", "*.tif"), recursive=True))
+
+    if len(tifs) == 0:
+        print("No tif files found in primary folder.")
+        return
+
+    print(f"Found {len(tifs)} tif files.")
+
+    '''
+    if cpuNo and cpuNo > 1:
+        with Pool(processes=cpuNo) as pool:
+            pool.map(process_tif, tifs)
+    else:
+        for t in tifs:
+            process_tif(t)
+
+def process_tif(tifFile):
+    """
+    Placeholder for any processing on existing tif files.
+    Currently just prints the path.
+    """
+    print(f"Processing {tifFile}...")
+   
+'''
+if __name__ == "__main__":
+    dataRoot = '/Volumes/resmed202400195-pmg-uterus'  
+    cpuNo = 3
+    WSILoad(dataRoot, cpuNo)
     

@@ -1,3 +1,4 @@
+'''
 import tifffile as tifi
 import cv2 
 from glob import glob
@@ -116,3 +117,123 @@ if __name__ == "__main__":
     cpuNo = 2
 
     downsize(dataSource, size, scale, cpuNo)
+    '''
+
+
+
+import cv2 
+from glob import glob
+import multiprocessing
+from multiprocessing import Pool
+from itertools import repeat
+import numpy as np
+import os  
+
+if __name__ != 'HelperFunctions.SP_smallSample':
+    from Utilities import nameFromPath, dirMaker
+else:
+    from HelperFunctions.Utilities import nameFromPath, dirMaker
+
+def downsize(dataRoot, scale=0.3, cpuNo=False, prefix="tif"):
+    """
+    Downsize the tif images in primary/.../histology and save PNGs in derivative/...
+    """
+
+    primaryRoot = os.path.join(dataRoot, "primary", "boyd-collection", "histology")
+    specimenDirs = [p for p in glob(os.path.join(primaryRoot, "*")) if os.path.isdir(p)]
+
+    if not specimenDirs:
+        raise NameError("No specimen folders under primary/boyd-collection/histology")
+
+    for specimenDir in specimenDirs:
+        files = sorted(glob(os.path.join(specimenDir, f"*.{prefix}")))
+        if len(files) < 2:
+            print(f"[warn] Not enough images in {specimenDir}, skip")
+            continue
+
+        targetDir = os.path.join(
+            dataRoot, "derivative", "boyd-collection", "histology",
+            os.path.basename(specimenDir), "20-percent-downsampled-baseline"
+        )
+        dirMaker(targetDir)
+
+        rotated_flag = os.path.join(targetDir, "_rotatedImgs.txt")
+        unrotated = not os.path.exists(rotated_flag)
+        if unrotated:
+            print("     ROTATING")
+        else:
+            print("     NOT rotating")
+
+        imgsRotated = []
+        if cpuNo == 1:
+            for f in files:
+                imgsRotated.append(ds(f, scale, targetDir, unrotated))
+        else:
+            with Pool(processes=cpuNo) as pool:
+                imgsRotated = pool.starmap(ds, zip(files, repeat(scale), repeat(targetDir), repeat(unrotated)))
+
+        with open(rotated_flag, "w") as f:
+            for i in imgsRotated:
+                f.write(i + "\n")
+
+
+def ds(f, scale, targetDir, unrotated=False):
+    """
+    Resize one tif file, rotate if needed, and save as PNG
+    """
+
+    sampName = os.path.basename(f)  
+    tarPath = os.path.join(targetDir, sampName.replace(".tif", ".png"))  
+
+    
+    name_id = sampName.split("-")
+    name = name_id[0].lower()
+    id = name_id[1].lower() if len(name_id) > 1 else ""
+
+    
+    if name.find("h710c") > -1 and id.find("c") > -1:
+        rotate = np.array([unrotated, True]).all()
+    elif name.find("h710b") > -1 and id.find("d") > -1:
+        rotate = np.array([unrotated, True]).all()
+    elif name.find("h750a") > -1 and id.find("c") > -1:
+        rotate = np.array([unrotated, True]).all()
+    elif name.find("h671b") > -1 and id.find("c") > -1:
+        rotate = np.array([unrotated, True]).all()
+    else:
+        rotate = False
+
+    print(sampName + " being resized")
+    try:
+        try:
+            imgF = tifi.imread(f)
+            convert = True
+        except:
+            imgF = cv2.imread(f)
+            convert = False
+
+        img = cv2.resize(imgF, (int(imgF.shape[1]*scale), int(imgF.shape[0]*scale)))
+
+        if convert:
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+        if rotate:
+            print("     ROTATING " + sampName)
+            img = cv2.rotate(img, cv2.ROTATE_180)
+            imgF = cv2.rotate(imgF, cv2.ROTATE_180)
+            tifi.imwrite(f, imgF)  
+
+        cv2.imwrite(tarPath, img)  
+        return sampName + "_" + str(rotate)
+    except:
+        print("     " + sampName + " FAILED")
+        return sampName + "_FAILED"
+
+
+if __name__ == "__main__":
+    multiprocessing.set_start_method("spawn")
+
+    dataRoot = '/Volumes/resmed202400195-pmg-uterus'
+    scale = 0.2
+    cpuNo = 2
+
+    downsize(dataRoot, scale, cpuNo)
